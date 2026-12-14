@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bluetti — статистика</title>
+<style>
+body{background:#0a0f1c;color:#e2e8f0;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;margin:0}
+.wrap{max-width:900px;margin:0 auto;padding:20px 14px}
+h1{font-size:20px}.nav{display:flex;gap:10px;align-items:center;margin:12px 0}
+button{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:8px 14px;cursor:pointer}
+.series{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0}
+.series label{cursor:pointer}canvas{width:100%;height:420px;background:#0f172a;border-radius:10px}
+.foot{color:#64748b;font-size:13px;margin-top:10px}
+</style></head><body><div class="wrap">
+<h1>Bluetti AC200PL — статистика (локальний Modbus)</h1>
+<div class="nav"><button id="prev">← День</button><b id="day"></b>
+<button id="next">День →</button></div>
+<div class="series">
+<label><input type="checkbox" id="s-soc" checked> <span style="color:#4ade80">Заряд %</span></label>
+<label><input type="checkbox" id="s-ac" checked> <span style="color:#f87171">AC вихід, Вт</span></label>
+<label><input type="checkbox" id="s-grid" checked> <span style="color:#60a5fa">Мережа/зарядка, Вт</span></label>
+<label><input type="checkbox" id="s-pv"> <span style="color:#facc15">PV, Вт</span></label>
+</div>
+<canvas id="c" width="1700" height="840"></canvas>
+<div class="foot" id="foot"></div>
+</div><script>
+var DATA=[{"t": "2026-12-15 00:34:17", "soc": 71.0, "grid": 1206.0, "ac": 0.0, "pv": 0.0, "mode": "standard"}];
+var days=[...new Set(DATA.map(function(r){return r.t.slice(0,10)}))].sort();
+var di=days.length-1;
+function draw(){
+ var day=days[di];document.getElementById('day').textContent=day||'нема даних';
+ var rows=DATA.filter(function(r){return r.t.slice(0,10)===day});
+ var cv=document.getElementById('c'),x=cv.getContext('2d');
+ x.clearRect(0,0,cv.width,cv.height);
+ var L=90,R=90,T=30,B=70,W=cv.width-L-R,H=cv.height-T-B;
+ x.strokeStyle='#1e293b';x.fillStyle='#94a3b8';x.font='24px sans-serif';
+ for(var i=0;i<=4;i++){var y=T+H*i/4;x.beginPath();x.moveTo(L,y);x.lineTo(L+W,y);x.stroke();
+  x.fillText(String(100-i*25)+'%',10,y+8);}
+ var maxW=500;rows.forEach(function(r){maxW=Math.max(maxW,r.ac,r.grid,r.pv)});
+ maxW=Math.ceil(maxW/500)*500;
+ for(var i=0;i<=4;i++){var y=T+H*i/4;x.fillText(String(maxW-maxW*i/4),L+W+12,y+8);}
+ for(var h=0;h<=24;h+=4){var px=L+W*h/24;x.fillText((h<10?'0':'')+h+':00',px-28,T+H+42);}
+ function X(t){var p=t.slice(11,19).split(':');return L+W*((+p[0])*3600+(+p[1])*60+(+p[2]))/86400}
+ function line(key,color,max){
+  x.strokeStyle=color;x.lineWidth=3;x.beginPath();var started=false;
+  rows.forEach(function(r){var px=X(r.t),py=T+H-(r[key]/max)*H;
+   if(!started){x.moveTo(px,py);started=true}else{x.lineTo(px,py)}});x.stroke();}
+ if(document.getElementById('s-soc').checked)line('soc','#4ade80',100);
+ if(document.getElementById('s-ac').checked)line('ac','#f87171',maxW);
+ if(document.getElementById('s-grid').checked)line('grid','#60a5fa',maxW);
+ if(document.getElementById('s-pv').checked)line('pv','#facc15',maxW);
+ document.getElementById('foot').textContent=rows.length?
+  ('Точок за день: '+rows.length+' · остання: '+rows[rows.length-1].t+
+   ' · режим: '+rows[rows.length-1].mode+' · джерело: локальний Modbus, крок ~2 хв')
+  :'За цей день локальних даних ще нема.';
+}
+document.getElementById('prev').onclick=function(){if(di>0){di--;draw()}};
+document.getElementById('next').onclick=function(){if(di<days.length-1){di++;draw()}};
+['s-soc','s-ac','s-grid','s-pv'].forEach(function(id){
+ document.getElementById(id).onchange=draw});
+draw();
+</script></body></html>
